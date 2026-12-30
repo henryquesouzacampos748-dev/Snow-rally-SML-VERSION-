@@ -1,0 +1,5 @@
+const CACHE='rali-neve-v2';
+const THREE='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']);try{await c.add(new Request(THREE,{mode:'cors'}));}catch(e){}await self.skipWaiting();})());});
+self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('rali-neve-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})());});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==self.location.origin&&e.request.url!==THREE)return;e.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(e.request);if(hit)return hit;try{const r=await fetch(e.request);if(r.ok||r.type==='opaque')await c.put(e.request,r.clone());return r;}catch(err){if(e.request.mode==='navigate')return (await c.match('./index.html'))||Response.error();return Response.error();}})());});
