@@ -196,9 +196,9 @@ function loop(ms){const dt=Math.min(.05,(ms-ant)/1000);ant=ms;
   const m=manual?marcha:Math.min(5,1+(v/11|0));if(m!=marcha){if(m>marcha)troca=.08;marcha=m}troca-=dt;
   v+=(freio?(meu.ad==1.35?-(8+v*.1):-28*fase.ader):mao?-11:gas&&troca<=0?[0,19,17,14,12,10][marcha]*meu.ac*sim.tr:-2-v*v*.0025)*dt;if(Math.abs(x)>HW&&v>20)v-=30*dt;
   v=Math.max(0,Math.min(MAX*meu.vm*(vacuo>0?1.05:1),v));
-  vol+=(dir-vol)*Math.min(1,dt*(meu.ad==1.35?(dir?5:9)*.36:(dir?7:11))*cfg.se);
-  const ader=sim.ader*fase.ader*meu.ad*(Math.abs(x)>HW?.6:1),giro=vol*Math.min(v/10,26*ader/Math.max(v,1))*(meu.ad==1.35?.72:1)*(1+.5*dr+(freio?.12:0))*cfg.se;
-  psi+=(giro-curva(s)*v-psi*AJ.d)*dt;psi=Math.max(-.6,Math.min(.6,psi));
+  vol+=(dir-vol)*Math.min(1,dt*(meu.ad==1.35?(dir?(dir*vol<0?8:3):12):(dir?(dir*vol<0?11:5.5):13))*cfg.se);
+  const ader=sim.ader*fase.ader*meu.ad*(Math.abs(x)>HW?.6:1),giro=vol*Math.min(v/10,26*ader/Math.max(v,1))*(meu.ad==1.35?.78:1-Math.min(.18,v/300))*(1+.5*dr+(freio?.12:0))*cfg.se;
+  psi+=(giro-curva(s)*v-psi*AJ.d*(dir?1:1.6))*dt;psi=Math.max(-.6,Math.min(.6,psi));
   rumo+=(psi-rumo)*Math.min(1,dt*(15-10*dr)*ader*AJ.g);vl=AJ.l*Math.min(v,meu.ad==1.35?24:40)*Math.sin(rumo);x+=vl*dt;x=Math.max(-HW-12,Math.min(HW+12,x));
   for(const a of arv){const d=((a.z-s)%260+260)%260-12;if(Math.abs(d)<1.5&&Math.abs(a.x-x)<1.7){x=a.x-Math.sign(a.x)*1.8;if(v>8){v*=.3;treme=1}}}
   vacuo-=dt;if(v>20&&riv.some(q=>q.s-s>3&&q.s-s<36&&Math.abs(q.x-x)<2.2)){vacuo=.6;v+=4*dt}
@@ -1009,7 +1009,7 @@ if(window.speechSynthesis){const falarBase=speechSynthesis.speak.bind(speechSynt
 #nov #fecha-nov{position:sticky;top:0;float:right;width:36px;height:36px;padding:0;border-radius:50%;background:#d41a44;border:0;font-size:18px}
 </style>
 <div id="nov"><h2>O que há de novo</h2>
-<h3>Agora</h3><ul><li>Frear antes da curva só é obrigatório na F1; o rali voltou ao normal.</li><li>Este quadro de novidades.</li></ul>
+<h3>Agora</h3><ul><li>F1: semáforo na largada, rivais de equipes, placar e pit stop.</li><li>Carros não se atravessam mais e os rivais se ultrapassam.</li><li>Rivais usam o vácuo para ultrapassar.</li><li>Dificuldade fácil, média ou difícil em Opções.</li><li>Direção mais suave e estável nos carros.</li><li>Rodas dos carros de F1 giram e viram com a direção.</li><li>Frear antes da curva só é obrigatório na F1; o rali voltou ao normal.</li><li>Este quadro de novidades.</li></ul>
 <h3>Corrida</h3><ul><li>Rivais defendem a posição e deixam brechas.</li><li>Voz grave de assistente de bordo.</li><li>De 1 a 16 voltas, escolhidas ao tocar na pista.</li></ul>
 <h3>Fórmula 1</h3><ul><li>Red Bull RB6 e McLaren MP4/5B.</li><li>Mercedes, Ferrari, Aston Martin e Alpine.</li></ul>
 <h3>Rali</h3><ul><li>Carros em blocos.</li><li>Montanha com barrancos de alturas variadas.</li></ul>
@@ -1018,5 +1018,116 @@ if(window.speechSynthesis){const falarBase=speechSynthesis.speak.bind(speechSynt
 <script>
 (()=>{const b=document.createElement('button');b.id='abre-nov';b.textContent='★ Novidades';
 $('menu').appendChild(b);$('fecha-nov').textContent='✕';$('fecha-nov').setAttribute('aria-label','Fechar');$('nov').prepend($('fecha-nov'));b.onclick=()=>$('nov').style.display='block';$('fecha-nov').onclick=()=>$('nov').style.display='none';})();
+</script>
+<script>
+(()=>{
+// separa as rodas dos modelos importados para girarem e virarem
+const M2={40528:{x:.62,y:.355,r:.37,f:-1.65,t:2.04},38268:{x:.83,y:.415,r:.43,f:-1.47,t:1.86}},cache=new Map();
+function dividir(geo,c){if(cache.has(geo))return cache.get(geo);
+ const g=geo.toNonIndexed(),p=g.attributes.position.array,u=g.attributes.uv.array,partes=[0,1,2,3,4].map(()=>({p:[],u:[],g:[]}));
+ const hubs=[[-1,c.t],[-1,c.f],[1,c.t],[1,c.f]].map(([l,z])=>[l*(c.x+.18),c.y,z,l]);
+ for(const gr of geo.groups){const ini=partes.map(q=>q.p.length/3);
+  for(let v=gr.start;v<gr.start+gr.count;v+=3){const m=n=>(p[v*3+n]+p[v*3+3+n]+p[v*3+6+n])/3,cx=m(0),cy=m(1),cz=m(2);
+   const k=hubs.findIndex(h=>cx*h[3]>c.x&&Math.hypot(cy-h[1],cz-h[2])<=c.r),q=partes[k+1],o=k<0?[0,0,0]:hubs[k];
+   for(let n=v;n<v+3;n++){q.p.push(p[n*3]-o[0],p[n*3+1]-o[1],p[n*3+2]-o[2]);q.u.push(u[n*2],u[n*2+1])}}
+  partes.forEach((q,i)=>{const n=q.p.length/3-ini[i];if(n)q.g.push([ini[i],n,gr.materialIndex])})}
+ const geos=partes.map(q=>{const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(q.p,3));b.setAttribute('uv',new T.Float32BufferAttribute(q.u,2));q.g.forEach(a=>b.addGroup(...a));b.computeVertexNormals();return b});
+ const r={geos,hubs};cache.set(geo,r);return r}
+const antes=antesDeDesenhar;
+antesDeDesenhar=dt=>{for(const k of carros){const o=k.o,m=o.children[0];if(o.userData.rodas.length||!m||!m.isMesh)continue;
+  const c=M2[m.geometry.attributes.position.count];if(!c)continue;
+  const{geos,hubs}=dividir(m.geometry,c),mats=m.material;o.remove(m);
+  const nova=(geo,pai)=>{const q=new T.Mesh(geo,mats);q.castShadow=true;pai.add(q)};nova(geos[0],o);
+  hubs.forEach((h,i)=>{const w=new T.Group(),gira=new T.Group();w.position.set(h[0],h[1],h[2]);w.add(gira);o.add(w);nova(geos[i+1],gira);o.userData.rodas.push(w)})}
+ antes(dt)};
+})();
+</script>
+<script>
+(()=>{
+// dificuldade e vácuo dos rivais
+const niveis={facil:{ritmo:.9,vacuo:2},medio:{ritmo:1,vacuo:4},dificil:{ritmo:1.12,vacuo:6}},sel=document.createElement('select');
+sel.setAttribute('aria-label','Dificuldade');sel.innerHTML='<option value="facil">Dificuldade: fácil</option><option value="medio">Dificuldade: média</option><option value="dificil">Dificuldade: difícil</option>';
+let salvo;try{salvo=localStorage.getItem('rali-dif')}catch(e){}sel.value=niveis[salvo]?salvo:'medio';let dif=niveis[sel.value];
+sel.onchange=()=>{dif=niveis[sel.value];try{localStorage.setItem('rali-dif',sel.value)}catch(e){}};$('modo').parentNode.appendChild(sel);
+const emb=riv.map(()=>0),antes=antesDeDesenhar;
+antesDeDesenhar=dt=>{antes(dt);if(!on)return;
+ riv.forEach((r,i)=>{r.s+=r.v*(dif.ritmo-1)*dt;
+  // carro logo à frente (você ou outro rival) puxa o vácuo
+  const alvo=[{s,x},...riv.filter(o=>o!==r)].find(o=>o.s-r.s>4&&o.s-r.s<36&&Math.abs(o.x-r.x)<2.4);
+  if(alvo)emb[i]=1.4;emb[i]-=dt;if(emb[i]<=0)return;
+  r.s+=dif.vacuo*dt;
+  // perto de você, sai do vácuo pelo lado com mais espaço
+  const d=s-r.s;if(d>0&&d<14){const lado=x>0?-1:1,destino=Math.max(-5,Math.min(5,x+lado*3.4));r.l+=Math.max(-3.5*dt,Math.min(3.5*dt,destino-r.l))}})};
+})();
+</script>
+<script>
+(()=>{
+const antes=antesDeDesenhar,passa=riv.map(()=>({t:0,lado:1})),lim=q=>Math.max(-6,Math.min(6,q));
+function mover(r,dx){const n=lim(r.x+dx)-r.x;r.x+=n;r.l+=n;r.o.position.x+=n;return n}
+function avancar(r,ds){r.s+=ds;r.o.position.z-=ds}
+antesDeDesenhar=dt=>{antes(dt);
+ const comp=meu.ad==1.35?5.3:4.25,larg=2.55;
+ // um rival ultrapassa o outro
+ if(on)riv.forEach((r,i)=>{const q=passa[i];q.t-=dt;
+  const f=riv.find(o=>o!==r&&o.s-r.s>0&&o.s-r.s<16&&Math.abs(o.x-r.x)<3);
+  if(f&&q.t<=0){q.t=2.5;q.lado=f.x>0?-1:1;q.alvo=f}
+  if(q.t>0&&q.alvo){const o=q.alvo,d=o.s-r.s;if(d>-7){const destino=lim(o.x+q.lado*3.5);mover(r,Math.max(-4*dt,Math.min(4*dt,destino-r.x)));
+    if(Math.abs(r.x-o.x)>larg)r.s+=3.5*dt}else q.t=0}});
+ // colisão: ninguém ocupa o mesmo espaço
+ for(let n=0;n<3;n++){
+  for(let i=0;i<riv.length;i++)for(let j=i+1;j<riv.length;j++){const a=riv[i],b=riv[j],d=b.s-a.s,dx=b.x-a.x;
+   if(Math.abs(d)>=comp||Math.abs(dx)>=larg)continue;
+   if(Math.abs(d)>comp*.6){const tras_=d>0?a:b,frente=d>0?b:a;avancar(tras_,frente.s-comp-tras_.s)}
+   else{const l=dx<0?-1:1,falta=larg-Math.abs(dx),m=mover(b,l*falta/2);mover(a,-l*(falta-Math.abs(m)))}}
+  riv.forEach(r=>{const d=r.s-s,dx=r.x-x;if(Math.abs(d)>=comp||Math.abs(dx)>=larg)return;
+   if(Math.abs(d)<=comp*.6){const l=dx<0?-1:1,falta=larg-Math.abs(dx),m=mover(r,l*falta);x-=l*(falta-Math.abs(m))}
+   else if(d<0)avancar(r,s-comp-r.s);
+   else{s=r.s-comp;if(v>r.v){v=r.v*.9;treme=Math.max(treme,.6)}}})}};
+})();
+</script>
+<style>
+#semaforo{display:none;position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:3;gap:10px;background:#0c0d10;padding:12px 16px;border-radius:14px;pointer-events:none}
+#semaforo i{width:26px;height:26px;border-radius:50%;background:#2a0b0e}#semaforo i.on{background:#ff1f1f;box-shadow:0 0 18px #f33}
+#torre{display:none;position:fixed;left:126px;top:calc(env(safe-area-inset-top,0px) + 92px);font:800 11px system-ui;color:#fff;background:#101c28bb;padding:5px 8px;border-radius:8px;white-space:pre;pointer-events:none}
+#pit{display:none;position:fixed;left:126px;top:calc(env(safe-area-inset-top,0px) + 190px);z-index:1;font:900 12px system-ui;color:#fff;background:#101c28cc;border:2px solid #d9a441;border-radius:8px;padding:7px 10px}
+#caixa-pit{display:none;position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font:italic 900 24px system-ui;color:#fff;background:#8d0f2dee;border:3px solid #ffd23f;border-radius:12px;padding:14px 22px;text-align:center;pointer-events:none;white-space:pre}
+</style>
+<div id="semaforo"><i></i><i></i><i></i><i></i><i></i></div><div id="torre"></div><button id="pit"></button><div id="caixa-pit"></div>
+<script>
+(()=>{
+const menu=$('menu'),luzes=$('semaforo'),torre=$('torre'),botao=$('pit'),caixa=$('caixa-pit');
+const PNEUS=[['Macio',1.08,.0095],['Médio',1,.006],['Duro',.93,.004]],EQUIPES=['Mercedes','Ferrari','Aston Martin','Alpine','McLaren MP4/5B'];
+let largada=-1,espera=0,desg=0,pneu=1,pedido=-1,parado=0,voltaAnt=1,tempo=0;const copias=[],paradas=riv.map(()=>({quando:0,t:0}));
+const rotulo=()=>botao.textContent=pedido<0?`PIT · ${PNEUS[pneu][0]} ${Math.round((1-desg)*100)}%`:`BOX: ${PNEUS[pedido][0]} ✓`;
+// toque: pede o box e alterna o composto; depois do último, cancela
+botao.onclick=()=>{pedido=pedido<2?pedido+1:-1;rotulo()};addEventListener('keydown',e=>{if(e.key=='p'||e.key=='P')botao.click()});
+$('go').addEventListener('click',()=>{luzes.style.display='none';largada=-1;desg=0;pneu=1;pedido=-1;parado=0;voltaAnt=1;tempo=0;
+ paradas.forEach(p=>{p.quando=45+Math.random()*60;p.t=0});
+ if(meu.ad==1.35){cont=0;$('cont').textContent='';largada=0;espera=5+.4+Math.random()*1.6}});
+function copiar(i){const k=carros.find(c=>c.n==EQUIPES[i]);if(!k||k.o.userData.rodas.length!=4)return;
+ const dados=k.o.userData;k.o.userData={};const c=k.o.clone();k.o.userData=dados;c.userData={rodas:c.children.slice(1,5)};c.visible=false;S.add(c);copias[i]=c}
+const antes=antesDeDesenhar;
+antesDeDesenhar=dt=>{antes(dt);
+ const f1=meu.ad==1.35,corrida=f1&&menu.style.display=='none';
+ // adversários com os carros das equipes
+ riv.forEach((r,i)=>{if(!copias[i])copiar(i);const c=copias[i];if(!c)return;
+  if(f1&&r.o!==c){c.position.copy(r.o.position);c.rotation.copy(r.o.rotation);c.visible=r.o.visible;r.o.visible=false;r.o=c}if(!f1)c.visible=false});
+ torre.style.display=botao.style.display=corrida?'block':'none';
+ if(menu.style.display!='none'){largada=-1;luzes.style.display='none'}
+ // semáforo: cinco luzes acendem e, ao apagarem, larga
+ if(largada>=0){largada+=dt;luzes.style.display='flex';[...luzes.children].forEach((l,i)=>l.className=largada>i+.5?'on':'');
+  if(largada>=espera){largada=-1;on=true;[...luzes.children].forEach(l=>l.className='');setTimeout(()=>luzes.style.display='none',600)}}
+ caixa.style.display=parado>0?'block':'none';
+ if(!corrida)return;
+ if(on){tempo+=dt;
+  if(volta>voltaAnt&&pedido>=0){parado=3.2;pneu=pedido;pedido=-1}voltaAnt=volta;
+  if(parado>0){parado-=dt;v=0;x=HW-.05;caixa.textContent='PIT STOP\nPneus '+PNEUS[pneu][0]+'\n'+Math.max(0,parado).toFixed(1)+' s';if(parado<=0){desg=0;x=3}}
+  else desg=Math.min(1,desg+dt*PNEUS[pneu][2]*v/70);
+  // cada rival faz uma parada
+  if(voltas>1)riv.forEach((r,i)=>{const p=paradas[i];if(p.quando&&tempo>p.quando){p.quando=0;p.t=3}if(p.t>0){p.t-=dt;r.s-=r.v*(1-Math.abs(curva(r.s))*23)*dt}})}
+ fase.ader*=PNEUS[pneu][1]*(1-desg*.45);rotulo();
+ const lista=[['VOCÊ',s],...riv.map((r,i)=>[EQUIPES[i].split(' ')[0]+(paradas[i].t>0?' (box)':''),r.s])].sort((a,b)=>b[1]-a[1]);
+ torre.textContent=lista.map((l,i)=>(i+1)+'  '+l[0]).join('\n')};
+})();
 </script>
 </body></html>
