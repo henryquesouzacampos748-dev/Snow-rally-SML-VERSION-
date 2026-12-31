@@ -1,4 +1,4 @@
-const CACHE='rali-neve-v2';
+const CACHE='rali-neve-v3';
 const THREE='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']);try{await c.add(new Request(THREE,{mode:'cors'}));}catch(e){}await self.skipWaiting();})());});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('rali-neve-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})());});
